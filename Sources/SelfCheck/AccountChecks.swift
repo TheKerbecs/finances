@@ -52,4 +52,13 @@ func runAccountChecks() {
     // a new entry form with "Repeats" becomes a rule
     let r = ruleForRepeat(.monthly, date: day("2026-11-30"), amount: 9, kind: .expense, categoryId: groceries, payee: "Spotify")
     precondition(r.dayOfMonth == 30 && r.startDate == day("2026-11-30") && r.target == .transaction && r.payee == "Spotify")
+
+    // net worth series: from first check-in (11-01) to 11-26
+    let series = netWorthSeries(d, closes: [:], through: day("2026-11-26"))
+    precondition(series.first?.day == day("2026-11-01"))
+    precondition(series.first?.cash == 500 && series.first?.portfolio == 0)   // only broker checked in, no trades yet
+    precondition(series.last?.day == day("2026-11-26"))
+    precondition(series.last?.cash == 2560 + 500)
+    precondition(series.last?.portfolio == 3 * dec("133.33"))
+    precondition(series.count == 26)
 }

@@ -13,6 +13,12 @@ public struct Position: Identifiable, Equatable, Sendable {
     public var worth: Decimal?
     public var gain: Decimal?
     public var gainPercent: Decimal?
+    /// Profit booked on sells, average-cost method.
+    public var realized: Decimal = 0
+    /// Worth minus the average cost of the units still held.
+    public var unrealized: Decimal?
+    /// Average cost of the units still held.
+    public var costBasis: Decimal = 0
 }
 
 private func percent(_ gain: Decimal, of base: Decimal) -> Decimal? {
@@ -20,27 +26,46 @@ private func percent(_ gain: Decimal, of base: Decimal) -> Decimal? {
 }
 
 public func position(of h: Holding, trades: [Trade]) -> Position {
-    var units: Decimal = 0, putIn: Decimal = 0
-    for t in trades where t.holdingId == h.id {
-        units += t.side == .buy ? t.units : -t.units
-        putIn += t.side == .buy ? t.amount : -t.amount
+    var units: Decimal = 0, putIn: Decimal = 0, costBasis: Decimal = 0, realized: Decimal = 0
+    for t in trades.filter({ $0.holdingId == h.id }).sorted(by: { $0.date < $1.date }) {
+        if t.side == .buy {
+            units += t.units; putIn += t.amount; costBasis += t.amount
+        } else {
+            let avg = units > 0 ? costBasis / units : 0
+            let costOfSold = avg * t.units
+            realized += t.amount - costOfSold
+            costBasis -= costOfSold
+            units -= t.units; putIn -= t.amount
+        }
     }
     let worth = h.lastPrice.map { units * $0 }
     let gain = worth.map { $0 - putIn }
     return Position(id: h.id, units: units, putIn: putIn, worth: worth, gain: gain,
-                    gainPercent: gain.flatMap { percent($0, of: putIn) })
+                    gainPercent: gain.flatMap { percent($0, of: putIn) },
+                    realized: realized, unrealized: worth.map { $0 - costBasis }, costBasis: costBasis)
+}
+
+/// Income entries linked to a holding (dividends), all time.
+public func dividends(of holdingId: UUID, in d: FinanceData) -> Decimal {
+    d.transactions.filter { $0.kind == .income && $0.holdingId == holdingId }.reduce(0) { $0 + $1.amount }
+}
+
+public func totalDividends(_ d: FinanceData) -> Decimal {
+    d.transactions.filter { $0.kind == .income && $0.holdingId != nil }.reduce(0) { $0 + $1.amount }
 }
 
 public struct Totals: Equatable, Sendable {
     public var putIn: Decimal, worth: Decimal, gain: Decimal
     public var gainPercent: Decimal?
+    public var realized: Decimal = 0
 }
 
 /// A position without a price counts as worth what was put in, so it doesn't show as a loss.
 public func totals(_ ps: [Position]) -> Totals {
     let putIn = ps.reduce(0) { $0 + $1.putIn }
     let worth = ps.reduce(0) { $0 + ($1.worth ?? $1.putIn) }
-    return Totals(putIn: putIn, worth: worth, gain: worth - putIn, gainPercent: percent(worth - putIn, of: putIn))
+    return Totals(putIn: putIn, worth: worth, gain: worth - putIn, gainPercent: percent(worth - putIn, of: putIn),
+                  realized: ps.reduce(0) { $0 + $1.realized })
 }
 
 public struct ValuePoint: Identifiable, Equatable, Sendable {

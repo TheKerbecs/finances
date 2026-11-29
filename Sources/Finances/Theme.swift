@@ -1,28 +1,28 @@
 import SwiftUI
 import FinanceCore
 
-/// Deep-navy finance look: navy canvas, bordered cards with large radii, one blue accent,
-/// a validated 8-hue palette for categories.
+/// Warm graphite look: stone/charcoal canvas, bordered cards with large radii, one brass accent,
+/// an earthy 8-hue palette for categories.
 enum Theme {
-    static let bg = hex(0x0A101C)
-    static let sidebar = hex(0x0C1321)
-    static let card = hex(0x101827)
-    static let raised = hex(0x172238)
-    static let border = hex(0x1D2A42)
-    static let text = hex(0xEDF1F7)
-    static let secondary = hex(0x8592A8)
-    static let tertiary = hex(0x56627A)
-    static let accent = hex(0x5B8CFF)
-    static let gain = hex(0x3DD68C)
-    static let loss = hex(0xFF6B6B)
+    static let bg = hex(0x141210)
+    static let sidebar = hex(0x191613)
+    static let card = hex(0x1C1917)
+    static let raised = hex(0x292524)
+    static let border = hex(0x3A3430)
+    static let text = hex(0xF5F1EB)
+    static let secondary = hex(0xA8A29E)
+    static let tertiary = hex(0x78716C)
+    static let accent = hex(0xD9A441)
+    static let gain = hex(0x7FB069)
+    static let loss = hex(0xE2725B)
 
     static func gainColor(_ x: Decimal?) -> Color {
         guard let x, x != 0 else { return secondary }
         return x > 0 ? gain : loss
     }
 
-    /// Category hues (dataviz palette, dark steps; validated on #101827). "Other" is grey.
-    static let categoryHues: [Color] = [0x338ced, 0xe76624, 0x00a888, 0xd28e05, 0xe24d8b, 0x0aac23, 0x9887ef, 0xeb6263].map(hex)
+    /// Category hues (earthy jewel tones; validated on #1C1917). "Other" is grey.
+    static let categoryHues: [Color] = [0xC75B39, 0x7E8A3C, 0xC9A227, 0x8E4F6E, 0x3E8E7E, 0xB85C79, 0x5E7A4A, 0xA9714B].map(hex)
 
     static func hex(_ v: UInt32) -> Color {
         Color(red: Double(v >> 16 & 0xff) / 255, green: Double(v >> 8 & 0xff) / 255, blue: Double(v & 0xff) / 255)
@@ -226,7 +226,7 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.bg)
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent.opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.35)))
             .contentShape(Rectangle())

@@ -45,8 +45,14 @@ struct AnalyticsView: View {
                         OverTimeCard(end: model.month).gridCellColumns(2)
                     }
                     GridRow {
+                        NetWorthCard().gridCellColumns(2)
+                    }
+                    GridRow {
                         CategoryDetailCard(period: period)
                         PortfolioHistoryCard()
+                    }
+                    GridRow {
+                        YearReportCard().gridCellColumns(2)
                     }
                 }
             }
@@ -593,5 +599,113 @@ private struct PortfolioHistoryCard: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Net worth
+
+/// Cash plus portfolio over time, stacked, from the first check-in or trade.
+private struct NetWorthCard: View {
+    @Environment(AppModel.self) private var model
+    @Local private var years = 1
+    @Local private var hover: Date?
+
+    var body: some View {
+        let today = Day.today()
+        let all = netWorthSeries(model.data, closes: model.closes, through: today)
+        let shown = all.filter { years == 0 || $0.day >= today.adding(days: -365 * years) }
+        let step = max(1, shown.count / 300)
+        let sampled = shown.enumerated().filter { $0.offset % step == 0 || $0.offset == shown.count - 1 }.map(\.element)
+        let selected = hover.flatMap { h in sampled.min { abs($0.day.date().timeIntervalSince(h)) < abs($1.day.date().timeIntervalSince(h)) } }
+        return Card(title: "Net worth over time") {
+            RangeChips(options: [("1Y", 1), ("3Y", 3), ("All", 0)], selection: $years)
+            if sampled.count < 2 {
+                NoData(text: "Add account balances or holdings to see your net worth grow.")
+            } else {
+                Chart {
+                    ForEach(sampled) { p in
+                        AreaMark(x: .value("Date", p.day.date()), y: .value("Euro", dbl(p.cash)), series: .value("S", "Cash"), stacking: .standard)
+                            .foregroundStyle(SeriesColor.inflow.opacity(0.5))
+                        AreaMark(x: .value("Date", p.day.date()), y: .value("Euro", dbl(p.portfolio)), series: .value("S", "Portfolio"), stacking: .standard)
+                            .foregroundStyle(SeriesColor.invested.opacity(0.5))
+                    }
+                    ForEach(sampled) { p in
+                        LineMark(x: .value("Date", p.day.date()), y: .value("Euro", dbl(p.total)), series: .value("S", "Total"))
+                            .foregroundStyle(Theme.text).lineStyle(StrokeStyle(lineWidth: 2))
+                    }
+                    if let s = selected {
+                        RuleMark(x: .value("Date", s.day.date())).foregroundStyle(Theme.border)
+                            .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                                ChartTooltip(title: dayText(s.day), rows: [
+                                    ("Total", euro(roundTo(s.total, 2)), Theme.text),
+                                    ("Cash", euro(roundTo(s.cash, 2)), SeriesColor.inflow),
+                                    ("Portfolio", euro(roundTo(s.portfolio, 2)), SeriesColor.invested)])
+                            }
+                    }
+                }
+                .chartYScale(domain: .automatic(includesZero: true))
+                .euroAxis()
+                .chartXAxis { AxisMarks { _ in AxisValueLabel().foregroundStyle(Theme.tertiary) } }
+                .chartXSelection(value: $hover)
+                .frame(height: 220)
+                HStack(spacing: 20) {
+                    LegendItem(color: Theme.text, label: "Total", value: euro(roundTo(sampled.last!.total, 2)))
+                    LegendItem(color: SeriesColor.inflow, label: "Cash", value: euro(roundTo(sampled.last!.cash, 2)))
+                    LegendItem(color: SeriesColor.invested, label: "Portfolio", value: euro(roundTo(sampled.last!.portfolio, 2)))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Year report
+
+/// Calendar-year totals with per-category breakdowns, for tax season or a yearly review.
+private struct YearReportCard: View {
+    @Environment(AppModel.self) private var model
+    @Local private var year: Int?
+
+    var body: some View {
+        let years = reportYears(model.data, today: .today())
+        let y = year ?? years.first ?? Day.today().year
+        let r = yearReport(model.data, year: y)
+        return Card(title: "Year report") {
+            HStack {
+                InputMenu(options: years.map { ("\($0)", $0) }, selection: Binding(get: { y }, set: { year = $0 }))
+                    .frame(width: 110)
+                Spacer()
+                if let rate = r.savingsRate {
+                    Text("Savings rate \(rate) %").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary).monospacedDigit()
+                }
+            }
+            HStack(spacing: 20) {
+                StatItem(label: "In", value: euro(r.income))
+                StatItem(label: "Spent", value: euro(r.spent))
+                StatItem(label: "Invested", value: euro(r.invested))
+                StatItem(label: "Left", value: euro(r.left))
+            }
+            HStack(alignment: .top, spacing: 28) {
+                column("Spending by category", stats: r.expenses, total: r.spent, kind: .expense)
+                column("Income by category", stats: r.incomes, total: r.income, kind: .income)
+            }
+        }
+    }
+
+    private func column(_ title: String, stats: [CategoryStat], total: Decimal, kind: Kind) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+            if stats.isEmpty { Text("Nothing recorded.").font(.system(size: 12)).foregroundStyle(Theme.tertiary) }
+            ForEach(stats) { s in
+                let share = total > 0 ? NSDecimalNumber(decimal: roundTo(s.total / total * 100, 0)).intValue : 0
+                HStack(spacing: 10) {
+                    CategoryIcon(name: s.name, kind: kind, color: model.data.color(ofCategory: s.id), size: 24)
+                    Text(s.name).font(.system(size: 12)).foregroundStyle(Theme.text).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text("\(share) %").font(.system(size: 11)).foregroundStyle(Theme.tertiary).monospacedDigit()
+                    Text(euro(s.total)).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text).monospacedDigit()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

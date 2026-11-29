@@ -23,10 +23,34 @@ public struct Transaction: Codable, Identifiable, Hashable, Sendable {
     public var recurringId: UUID?
     /// nil = the main account.
     public var accountId: UUID?
+    /// Income only: the holding it came from (e.g. a dividend).
+    public var holdingId: UUID?
     public init(id: UUID = UUID(), date: Day, amount: Decimal, kind: Kind, categoryId: UUID,
-                payee: String? = nil, note: String? = nil, recurringId: UUID? = nil, accountId: UUID? = nil) {
+                payee: String? = nil, note: String? = nil, recurringId: UUID? = nil, accountId: UUID? = nil,
+                holdingId: UUID? = nil) {
         self.id = id; self.date = date; self.amount = amount; self.kind = kind; self.categoryId = categoryId
         self.payee = payee; self.note = note; self.recurringId = recurringId; self.accountId = accountId
+        self.holdingId = holdingId
+    }
+}
+
+/// A monthly spending limit for an expense category.
+public struct Budget: Codable, Hashable, Sendable {
+    public var categoryId: UUID
+    public var monthly: Decimal
+    public init(categoryId: UUID, monthly: Decimal) { self.categoryId = categoryId; self.monthly = monthly }
+}
+
+/// A savings target. With `accountId` the progress is that account's balance; otherwise `saved` is entered by hand.
+public struct Goal: Codable, Identifiable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var target: Decimal
+    public var accountId: UUID?
+    public var saved: Decimal
+    public var deadline: Day?
+    public init(id: UUID = UUID(), name: String, target: Decimal, accountId: UUID? = nil, saved: Decimal = 0, deadline: Day? = nil) {
+        self.id = id; self.name = name; self.target = target; self.accountId = accountId; self.saved = saved; self.deadline = deadline
     }
 }
 
@@ -116,14 +140,18 @@ public struct FinanceData: Codable, Equatable, Sendable {
     public var rules: [RecurringRule]
     public var accounts: [Account] = []
     public var transfers: [Transfer] = []
+    public var budgets: [Budget] = []
+    public var goals: [Goal] = []
 
     public init(categories: [TxCategory] = [], transactions: [Transaction] = [], holdings: [Holding] = [],
-                trades: [Trade] = [], rules: [RecurringRule] = [], accounts: [Account] = [], transfers: [Transfer] = []) {
+                trades: [Trade] = [], rules: [RecurringRule] = [], accounts: [Account] = [], transfers: [Transfer] = [],
+                budgets: [Budget] = [], goals: [Goal] = []) {
         self.categories = categories; self.transactions = transactions; self.holdings = holdings
         self.trades = trades; self.rules = rules; self.accounts = accounts; self.transfers = transfers
+        self.budgets = budgets; self.goals = goals
     }
 
-    private enum CodingKeys: String, CodingKey { case version, categories, transactions, holdings, trades, rules, accounts, transfers }
+    private enum CodingKeys: String, CodingKey { case version, categories, transactions, holdings, trades, rules, accounts, transfers, budgets, goals }
 
     /// Files written before a field existed still load (missing lists become empty).
     public init(from decoder: Decoder) throws {
@@ -136,6 +164,8 @@ public struct FinanceData: Codable, Equatable, Sendable {
         rules = try c.decode([RecurringRule].self, forKey: .rules)
         accounts = try c.decodeIfPresent([Account].self, forKey: .accounts) ?? []
         transfers = try c.decodeIfPresent([Transfer].self, forKey: .transfers) ?? []
+        budgets = try c.decodeIfPresent([Budget].self, forKey: .budgets) ?? []
+        goals = try c.decodeIfPresent([Goal].self, forKey: .goals) ?? []
     }
 
     public func account(_ id: UUID?) -> Account? { accounts.first { $0.id == id } }

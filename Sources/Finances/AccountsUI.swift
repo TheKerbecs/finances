@@ -222,6 +222,13 @@ struct AccountsSettingsCard: View {
             Button("Delete account and its balances", role: .destructive) {
                 guard let id = deleting?.id else { return }
                 model.update { d in
+                    if let a = d.accounts.first(where: { $0.id == id }) {
+                        let balance = max(0, expectedBalance(d, a, at: .today()) ?? 0)
+                        for i in d.goals.indices where d.goals[i].accountId == id {
+                            d.goals[i].accountId = nil
+                            d.goals[i].saved = balance
+                        }
+                    }
                     d.accounts.removeAll { $0.id == id }
                     d.transfers.removeAll { $0.from == id || $0.to == id }
                     d.rules.removeAll { $0.target == .transfer && ($0.fromAccountId == id || $0.toAccountId == id) }

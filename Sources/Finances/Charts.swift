@@ -2,14 +2,14 @@ import SwiftUI
 import Charts
 import FinanceCore
 
-/// Series colors (validated light + dark): In, Spent, Invested. Fixed order, never cycled.
+/// Series colors (warm palette): In, Spent, Invested. Fixed order, never cycled.
 enum SeriesColor {
-    static let inflow = Theme.hex(0x338ced)
-    static let spent = Theme.hex(0xe76624)
-    static let invested = Theme.hex(0x00a888)
+    static let inflow = Theme.hex(0x3E9E8E)
+    static let spent = Theme.hex(0xE07A5F)
+    static let invested = Theme.hex(0x7FB069)
     /// Flexible (one-off) spending, next to `spent` for fixed costs.
-    static let flexible = Theme.hex(0xd28e05)
-    static let left = Theme.hex(0x8592A8)
+    static let flexible = Theme.hex(0xC9A227)
+    static let left = Theme.hex(0xA8A29E)
 }
 
 func firstOfMonth(_ m: YearMonth) -> Date { Day(year: m.year, month: m.month, day: 1).date() }

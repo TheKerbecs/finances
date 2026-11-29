@@ -28,6 +28,10 @@ struct OverviewView: View {
                         CategoriesCard()
                     }
                     GridRow {
+                        BudgetsCard()
+                        GoalsCard()
+                    }
+                    GridRow {
                         RecentCard().gridCellColumns(2)
                     }
                 }

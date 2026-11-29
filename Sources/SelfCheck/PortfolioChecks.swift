@@ -41,4 +41,25 @@ func runPortfolioChecks() {
     precondition(unitsHeld(h.id, on: day("2026-11-30"), trades: all) == 2)
     precondition(unitsHeld(h.id, on: day("2026-11-30"), trades: all, excluding: s1.id) == 3)
     precondition(unitsHeld(h.id, on: day("2026-10-30"), trades: all) == 0)
+
+    // average-cost realized / unrealized split; gain = realized + unrealized
+    h.lastPrice = 55
+    let ac = position(of: h, trades: [tr(.buy, 100, 2), tr(.buy, 100, 1), tr(.sell, 60, 1)])
+    precondition(roundTo(ac.realized, 2) == dec("-6.67"))
+    precondition(roundTo(ac.unrealized!, 2) == dec("-23.33"))
+    precondition(roundTo(ac.realized + ac.unrealized!, 2) == ac.gain!)
+    let full = position(of: h, trades: [tr(.buy, 100, 2), tr(.sell, 120, 2)])
+    precondition(full.realized == 20 && full.unrealized == 0 && full.costBasis == 0)
+
+    // dividends are income entries linked to a holding
+    var fd = FinanceData.defaults()
+    let divCat = fd.categories.first { $0.name == "Dividends" }!.id
+    fd.holdings = [h]
+    fd.transactions = [
+        Transaction(date: day("2026-07-20"), amount: dec("18.40"), kind: .income, categoryId: divCat, holdingId: h.id),
+        Transaction(date: day("2026-10-20"), amount: dec("21.10"), kind: .income, categoryId: divCat, holdingId: h.id),
+        Transaction(date: day("2026-10-01"), amount: 3000, kind: .income, categoryId: fd.categories.first { $0.name == "Salary" }!.id),
+    ]
+    precondition(dividends(of: h.id, in: fd) == dec("39.50"))
+    precondition(totalDividends(fd) == dec("39.50"))
 }

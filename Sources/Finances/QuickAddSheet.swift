@@ -19,6 +19,7 @@ struct QuickAddSheet: View {
     @Local private var confirmDelete = false
     @Local private var repeats: Frequency?
     @Local private var accountId: UUID?
+    @Local private var holdingId: UUID?
     @FocusState private var amountFocused: Bool
 
     init(editing: Tx? = nil, embedded: Bool = false) { self.editing = editing; self.embedded = embedded }
@@ -68,6 +69,11 @@ struct QuickAddSheet: View {
             HStack(spacing: 12) {
                 Field(label: "Category") { CategoryMenu(kind: kind, selection: $categoryId) { categoryTouched = true } }
                 if !model.data.accounts.isEmpty { Field(label: "Account") { AccountMenu(selection: $accountId) } }
+            }
+            if kind == .income && !model.data.holdings.isEmpty {
+                Field(label: "Holding (dividend)") {
+                    InputMenu(options: [("None", UUID?.none)] + model.data.holdings.map { ($0.name, Optional($0.id)) }, selection: $holdingId)
+                }
             }
             HStack(spacing: 12) {
                 Field(label: repeats == nil ? "Date" : "Starts") { DateInput(day: $date) }
@@ -125,6 +131,7 @@ struct QuickAddSheet: View {
             payee = t.payee ?? ""
             categoryId = t.categoryId
             accountId = t.accountId
+            holdingId = t.holdingId
             date = t.date
             note = t.note ?? ""
             categoryTouched = true
@@ -157,6 +164,7 @@ struct QuickAddSheet: View {
         }
         var t = editing ?? Tx(date: date, amount: amount, kind: kind, categoryId: categoryId)
         t.date = date; t.amount = amount; t.kind = kind; t.categoryId = categoryId; t.accountId = accountId
+        t.holdingId = kind == .income ? holdingId : nil
         t.payee = trimmedPayee.isEmpty ? nil : trimmedPayee
         t.note = trimmedNote.isEmpty ? nil : trimmedNote
         model.update { d in

@@ -66,4 +66,5 @@ public func deleteCategory(_ id: UUID, moveTo: UUID, _ d: inout FinanceData) {
     for i in d.transactions.indices where d.transactions[i].categoryId == id { d.transactions[i].categoryId = moveTo }
     for i in d.rules.indices where d.rules[i].categoryId == id { d.rules[i].categoryId = moveTo }
     d.categories.removeAll { $0.id == id }
+    d.budgets.removeAll { $0.categoryId == id }
 }

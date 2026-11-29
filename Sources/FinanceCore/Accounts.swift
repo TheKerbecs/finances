@@ -82,6 +82,31 @@ public func netWorth(_ d: FinanceData, today: Day) -> Decimal {
     return cash + totals(d.holdings.map { position(of: $0, trades: d.trades) }).worth
 }
 
+public struct NetWorthPoint: Identifiable, Equatable, Sendable {
+    public var id: Day { day }
+    public var day: Day
+    public var cash: Decimal
+    public var portfolio: Decimal
+    public var total: Decimal { cash + portfolio }
+}
+
+/// One point per day from the first check-in or trade to `through`: expected cash plus portfolio worth.
+public func netWorthSeries(_ d: FinanceData, closes: [UUID: [Day: Decimal]], through: Day) -> [NetWorthPoint] {
+    let portfolio = valueSeries(holdings: d.holdings, trades: d.trades, closes: closes, through: through)
+    let firstCheckin = d.accounts.flatMap { $0.checkins.map(\.date) }.min()
+    guard let start = [firstCheckin, portfolio.first?.day].compactMap({ $0 }).min(), start <= through else { return [] }
+    var worthByDay: [Day: Decimal] = [:]
+    for p in portfolio { worthByDay[p.day] = p.value }
+    var out: [NetWorthPoint] = []
+    var day = start
+    while day <= through {
+        let cash = d.accounts.reduce(Decimal(0)) { $0 + (expectedBalance(d, $1, at: day) ?? 0) }
+        out.append(NetWorthPoint(day: day, cash: cash, portfolio: worthByDay[day] ?? 0))
+        day = day.adding(days: 1)
+    }
+    return out
+}
+
 /// The rule a new entry with "Repeats" set becomes: same day of month, starting on the entry's date.
 public func ruleForRepeat(_ f: Frequency, date: Day, amount: Decimal, kind: Kind? = nil, categoryId: UUID? = nil,
                           payee: String? = nil, holdingId: UUID? = nil) -> RecurringRule {

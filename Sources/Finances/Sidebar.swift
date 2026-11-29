@@ -22,7 +22,7 @@ struct Sidebar: View {
                         Spacer()
                         Text("⌘N").font(.system(size: 11, weight: .medium)).opacity(0.7)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.bg)
                     .padding(.horizontal, 12).padding(.vertical, 9)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent))
                     .contentShape(Rectangle())

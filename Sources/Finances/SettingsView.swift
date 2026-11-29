@@ -13,6 +13,7 @@ struct SettingsView: View {
                 PageHeader(title: "Settings") { EmptyView() }
                 rules
                 AccountsSettingsCard()
+                BudgetsSettingsCard()
                 HStack(alignment: .top, spacing: 20) {
                     CategoryList(kind: .expense)
                     CategoryList(kind: .income)

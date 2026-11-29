@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import FinanceCore
 
 struct TransactionsView: View {
@@ -48,6 +50,7 @@ struct TransactionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 PageHeader(title: "Transactions") {
+                    IconButton(symbol: "square.and.arrow.up", help: "Export the entries shown as CSV") { exportCSV() }
                     SearchBox(text: $search, prompt: "Search payee or note")
                     if !allMonths { MonthSwitcher(month: $model.month) }
                 }
@@ -113,6 +116,16 @@ struct TransactionsView: View {
                 deleting = nil
             }
         } message: { Text(deleting.map { "\($0.payee ?? "Entry"), \(euro($0.amount)) on \(dayText($0.date))" } ?? "") }
+    }
+
+    private func exportCSV() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = allMonths
+            ? "finances-all.csv"
+            : "finances-\(model.month.year)-\(String(format: "%02d", model.month.month)).csv"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? transactionsCSV(rows, in: model.data).write(to: url, atomically: true, encoding: .utf8)
     }
 
     private var categoryFilter: some View {

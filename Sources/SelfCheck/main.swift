@@ -11,6 +11,9 @@ runPriceChecks()
 runAnalyticsChecks()
 runAccountChecks()
 runTransferChecks()
+runBudgetChecks()
+runGoalChecks()
+runReportChecks()
 print("SelfCheck OK")
 
 if CommandLine.arguments.contains("--live") {

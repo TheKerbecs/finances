@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import FinanceCore
 
 struct InvestmentsView: View {
@@ -44,6 +45,11 @@ struct InvestmentsView: View {
                         holdingsCard.frame(maxWidth: .infinity)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 20) {
+                        allocationCard.frame(maxWidth: .infinity)
+                        performanceCard.frame(maxWidth: .infinity)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     tradesCard
                 }
             }
@@ -73,6 +79,88 @@ struct InvestmentsView: View {
             }
         } message: {
             Text("\(model.data.trades.filter { $0.holdingId == deletingHolding?.id }.count) trades are deleted with it.")
+        }
+    }
+
+    /// Donut of portfolio worth by holding.
+    private var allocationCard: some View {
+        let ps = model.positions().filter { ($0.worth ?? $0.putIn) > 0 }
+        let total = ps.reduce(Decimal(0)) { $0 + ($1.worth ?? $1.putIn) }
+        return Card(title: "Allocation") {
+            if ps.isEmpty { NoData(text: "Add holdings to see the split.") } else {
+                HStack(alignment: .top, spacing: 20) {
+                    Chart(ps) { p in
+                        SectorMark(angle: .value("Worth", dbl(p.worth ?? p.putIn)), innerRadius: .ratio(0.64), angularInset: 1.5)
+                            .cornerRadius(4)
+                            .foregroundStyle(color(p.id))
+                    }
+                    .chartBackground { _ in
+                        VStack(spacing: 2) {
+                            Text("Worth").font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                            Text(euro(total)).font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Theme.text).monospacedDigit()
+                        }
+                    }
+                    .frame(width: 150, height: 150)
+                    VStack(spacing: 9) {
+                        ForEach(ps) { p in
+                            if let h = model.data.holding(p.id) {
+                                let v = p.worth ?? p.putIn
+                                let share = total > 0 ? NSDecimalNumber(decimal: roundTo(v / total * 100, 0)).intValue : 0
+                                HStack(spacing: 10) {
+                                    Circle().fill(color(p.id)).frame(width: 8, height: 8)
+                                    Text(h.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+                                    Spacer(minLength: 6)
+                                    Text("\(share) %").font(.system(size: 11)).foregroundStyle(Theme.secondary).monospacedDigit()
+                                    Text(euro(v)).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text).monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                    .frame(minWidth: 180)
+                }
+            }
+        }
+    }
+
+    private func color(_ id: UUID) -> Color {
+        let i = model.data.holdings.firstIndex { $0.id == id } ?? 0
+        return Theme.categoryHues[i % Theme.categoryHues.count]
+    }
+
+    /// Realized / unrealized profit and dividends, per holding and in total.
+    private var performanceCard: some View {
+        let ps = model.positions()
+        let t = totals(ps)
+        let div = totalDividends(model.data)
+        return Card(title: "Profit & income") {
+            HStack(spacing: 20) {
+                StatItem(label: "Realized", value: signedEuro(t.realized))
+                StatItem(label: "Unrealized", value: signedEuro(t.gain - t.realized))
+                StatItem(label: "Dividends", value: euro(div))
+            }
+            VStack(spacing: 2) {
+                ForEach(ps) { p in
+                    if let h = model.data.holding(p.id) {
+                        HStack(spacing: 10) {
+                            HoldingIcon(name: h.name, size: 28)
+                            Text(h.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+                            Spacer(minLength: 6)
+                            VStack(alignment: .trailing, spacing: 1) {
+                                Text("realized \(signedEuro(p.realized))").font(.system(size: 11)).foregroundStyle(Theme.gainColor(p.realized)).monospacedDigit()
+                                Text("open \(signedEuro(p.unrealized ?? 0))").font(.system(size: 11)).foregroundStyle(Theme.gainColor(p.unrealized)).monospacedDigit()
+                            }
+                            Text(euro(dividends(of: h.id, in: model.data)))
+                                .font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text).monospacedDigit()
+                                .frame(minWidth: 70, alignment: .trailing)
+                                .help("Dividends received")
+                        }
+                        .padding(.vertical, 5)
+                    }
+                }
+            }
+            Text("Realized uses average cost; open is worth minus the cost of units still held. Dividends are income entries linked to a holding.")
+                .font(.system(size: 11)).foregroundStyle(Theme.tertiary)
         }
     }
 
